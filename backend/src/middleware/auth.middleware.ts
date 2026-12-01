@@ -69,23 +69,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       }
     }
 
-    // 3. Resilient development fallback: if request is from student session without token, bind to active student
-    if (!authenticatedUser) {
-      const { data: defaultProfile } = await supabaseAdmin
-        .from("profiles")
-        .select("id, email")
-        .order("coins", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (defaultProfile?.id) {
-        authenticatedUser = {
-          id: defaultProfile.id,
-          email: defaultProfile.email || "student@brainnest.edu",
-        };
-      }
-    }
-
+    // Reject unauthenticated requests to guarantee strict user data isolation
     if (!authenticatedUser) {
       sendError(res, "Missing or invalid authorization token. Please log in to access this feature.", 401, "UNAUTHORIZED");
       return;

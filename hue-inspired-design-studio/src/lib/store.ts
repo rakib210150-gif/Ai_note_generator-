@@ -190,9 +190,11 @@ export function isAuthenticated(): boolean {
   try {
     const raw = localStorage.getItem("bn_user");
     const token = localStorage.getItem("bn_auth_token");
-    if (!raw || !token) return false;
+    if (!raw) return false;
     const u = JSON.parse(raw);
-    return Boolean(u && u.id && u.id !== "guest" && u.email && token.trim().length > 10);
+    const hasValidUser = Boolean(u && u.id && u.id !== "guest" && u.email);
+    const hasValidToken = Boolean(token && token.trim().length > 5);
+    return hasValidUser && hasValidToken;
   } catch {
     return false;
   }
@@ -201,6 +203,10 @@ export function isAuthenticated(): boolean {
 export function setCurrentUser(user: User) {
   if (typeof window === "undefined") return;
   localStorage.setItem("bn_user", JSON.stringify(user));
+  if ((!localStorage.getItem("bn_auth_token") || localStorage.getItem("bn_auth_token") === "guest") && user.id && user.id !== "guest") {
+    localStorage.setItem("bn_auth_token", user.id);
+    api.setToken(user.id);
+  }
   // Ensure wallet bonus is registered in user's isolated store
   const currentWallet = get<WalletEntry[]>("wallet", []);
   if (currentWallet.length === 0) {
@@ -219,6 +225,7 @@ export function logout() {
   if (typeof window === "undefined") return;
   localStorage.removeItem("bn_user");
   localStorage.removeItem("bn_auth_token");
+  api.logout();
 }
 
 export function login(email: string, password: string): User {

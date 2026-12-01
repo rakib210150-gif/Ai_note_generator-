@@ -119,10 +119,21 @@ router.post("/signup", async (req: Request, res: Response, next: NextFunction) =
     });
 
     // 4. Immediately sign in to generate a valid JWT session for the frontend
-    const { data: signinData } = await supabasePublic.auth.signInWithPassword({
-      email,
-      password,
-    });
+    let session = null;
+    let authToken = newUser.id;
+
+    try {
+      const { data: signinData, error: signinError } = await supabasePublic.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (!signinError && signinData?.session) {
+        session = signinData.session;
+        authToken = signinData.session.access_token || newUser.id;
+      }
+    } catch (signinErr) {
+      console.warn("[Auth] Automatic signin after signup notice:", signinErr);
+    }
 
     sendSuccess(
       res,
@@ -139,7 +150,8 @@ router.post("/signup", async (req: Request, res: Response, next: NextFunction) =
           subscription_tier: profileData.subscription_tier || "free",
           createdAt: profileData.created_at || nowIso,
         },
-        session: signinData?.session || null,
+        session,
+        token: authToken,
       },
       "Registration successful! 500 starter coins credited to your wallet.",
       201
@@ -282,6 +294,7 @@ router.post("/login", async (req: Request, res: Response, next: NextFunction) =>
           createdAt: profileData.created_at || nowIso,
         },
         session: data.session,
+        token: data.session?.access_token || userId,
       },
       "Login successful"
     );

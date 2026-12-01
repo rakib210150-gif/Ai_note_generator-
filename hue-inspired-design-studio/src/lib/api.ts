@@ -214,12 +214,15 @@ class ApiClient {
 
   // Auth endpoints
   public async login(email: string, password: string) {
-    const res = await this.request<{ session: { access_token: string }; user: any }>("/auth/login", {
+    const res = await this.request<{ session?: { access_token: string }; token?: string; user: any }>("/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
     });
-    if (res.success && res.data?.session?.access_token) {
-      this.setToken(res.data.session.access_token);
+    if (res.success && res.data) {
+      const token = res.data.session?.access_token || res.data.token || res.data.user?.id;
+      if (token) {
+        this.setToken(token);
+      }
     }
     return res;
   }
@@ -232,12 +235,15 @@ class ApiClient {
     country: string,
     classLevel?: string
   ) {
-    const res = await this.request<{ session: { access_token: string }; user: any }>("/auth/signup", {
+    const res = await this.request<{ session?: { access_token: string }; token?: string; user: any }>("/auth/signup", {
       method: "POST",
       body: JSON.stringify({ email, password, fullName, mobileNumber, country, classLevel }),
     });
-    if (res.success && res.data?.session?.access_token) {
-      this.setToken(res.data.session.access_token);
+    if (res.success && res.data) {
+      const token = res.data.session?.access_token || res.data.token || res.data.user?.id;
+      if (token) {
+        this.setToken(token);
+      }
     }
     return res;
   }

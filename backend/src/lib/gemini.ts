@@ -17,12 +17,14 @@ export class GeminiService {
   }
 
   public getModelName(): string {
+
+
     return env.GEMINI_MODEL || "gemini-2.0-flash";
   }
 
   public getCandidateModels(): string[] {
     const configured = this.getModelName();
-    const defaults = ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-flash-latest"];
+    const defaults = ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-2.5-flash", "gemini-1.5-flash-latest"];
     return Array.from(new Set([configured, ...defaults].filter(Boolean)));
   }
 
@@ -30,7 +32,7 @@ export class GeminiService {
     return this.isConfigured && this.client !== null;
   }
 
-  public async generateText(prompt: string, systemInstruction?: string, maxTokens: number = 4096): Promise<string> {
+  public async generateText(prompt: string, systemInstruction?: string, maxTokens: number = 8192): Promise<string> {
     if (!this.client) {
       throw new Error("GEMINI_API_KEY is not configured on the backend server.");
     }
@@ -126,7 +128,7 @@ export class GeminiService {
       try {
         const config: any = {
           responseMimeType: "application/json",
-          maxOutputTokens: 4096,
+          maxOutputTokens: 8192,
         };
         if (systemInstruction) config.systemInstruction = systemInstruction;
         if (responseSchema) config.responseSchema = responseSchema;
@@ -145,7 +147,7 @@ export class GeminiService {
         console.warn(`Gemini JSON attempt warning with model ${model}:`, apiErr?.message || apiErr);
         if (i === candidateModels.length - 1) {
           try {
-            raw = await this.generateText(prompt, systemInstruction, 4096);
+            raw = await this.generateText(prompt, systemInstruction, 8192);
           } catch {
             throw apiErr;
           }
@@ -187,6 +189,17 @@ export class GeminiService {
           return JSON.parse(clean.slice(firstArr, lastArr + 1)) as T;
         } else if (firstObj !== -1 && lastObj !== -1) {
           return JSON.parse(clean.slice(firstObj, lastObj + 1)) as T;
+        }
+
+        // Auto-close truncated JSON object or array
+        let repaired = clean.trim().replace(/,\s*$/, "");
+        if (repaired.startsWith("[") && !repaired.endsWith("]")) {
+          repaired += "]";
+          return JSON.parse(repaired) as T;
+        }
+        if (repaired.startsWith("{") && !repaired.endsWith("}")) {
+          repaired += "}";
+          return JSON.parse(repaired) as T;
         }
         throw new Error("No JSON boundaries found");
       }
